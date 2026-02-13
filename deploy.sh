@@ -158,92 +158,34 @@ CREATE COMPUTE POOL IF NOT EXISTS ML_JOBS_POC_POOL
 echo ""
 
 # ----------------------------------------------------------------------------
-# Step 6: Create stored procedures
+# Step 6: Create stored procedures (using IMPORTS from stage)
 # ----------------------------------------------------------------------------
 
-log_info "Step 6: Creating stored procedures..."
+log_info "Step 6: Creating stored procedures (referencing code from stage)..."
 
-# Create Job 1 procedure
+# Create Job 1 procedure - imports handler from stage
 snow sql -q "
 CREATE OR REPLACE PROCEDURE ${SF_DATABASE}.${SF_SCHEMA}.RUN_JOB1_TRAINING()
 RETURNS STRING
 LANGUAGE PYTHON
 RUNTIME_VERSION = '3.10'
 PACKAGES = ('snowflake-snowpark-python', 'snowflake-ml-python')
-HANDLER = 'run_job'
-AS
-\$\$
-def run_job(session):
-    from snowflake.ml.jobs import submit_from_stage
-    
-    print('Submitting Job 1: Training...')
-    
-    job = submit_from_stage(
-        stage_name='@${SF_DATABASE}.${SF_SCHEMA}.ML_CODE_STAGE/ml_project',
-        entrypoint='job1_train.py',
-        compute_pool='ML_JOBS_POC_POOL',
-        stage_imports=['@${SF_DATABASE}.${SF_SCHEMA}.ML_CODE_STAGE/ml_project'],
-        pip_requirements=['scikit-learn', 'numpy'],
-        session=session,
-    )
-    
-    job_id = job.id
-    print(f'Job 1 submitted with ID: {job_id}')
-    
-    print('Waiting for Job 1 to complete...')
-    final_status = job.wait()
-    
-    print(f'Job 1 completed with status: {final_status}')
-    
-    if final_status != 'DONE':
-        logs = job.get_logs()
-        raise Exception(f'Job 1 failed with status {final_status}. Logs: {logs}')
-    
-    return f'Job 1 completed successfully. Job ID: {job_id}'
-\$\$;
+IMPORTS = ('@${SF_DATABASE}.${SF_SCHEMA}.ML_CODE_STAGE/ml_project/procedures/proc_job1.py')
+HANDLER = 'proc_job1.run_job';
 " -c "${SF_CONNECTION}" || {
     log_error "Failed to create Job 1 procedure"
     exit 1
 }
 
-# Create Job 2 procedure
+# Create Job 2 procedure - imports handler from stage
 snow sql -q "
 CREATE OR REPLACE PROCEDURE ${SF_DATABASE}.${SF_SCHEMA}.RUN_JOB2_EVALUATION()
 RETURNS STRING
 LANGUAGE PYTHON
 RUNTIME_VERSION = '3.10'
 PACKAGES = ('snowflake-snowpark-python', 'snowflake-ml-python')
-HANDLER = 'run_job'
-AS
-\$\$
-def run_job(session):
-    from snowflake.ml.jobs import submit_from_stage
-    
-    print('Submitting Job 2: Evaluation...')
-    
-    job = submit_from_stage(
-        stage_name='@${SF_DATABASE}.${SF_SCHEMA}.ML_CODE_STAGE/ml_project',
-        entrypoint='job2_evaluate.py',
-        compute_pool='ML_JOBS_POC_POOL',
-        stage_imports=['@${SF_DATABASE}.${SF_SCHEMA}.ML_CODE_STAGE/ml_project'],
-        pip_requirements=['scikit-learn', 'numpy'],
-        session=session,
-    )
-    
-    job_id = job.id
-    print(f'Job 2 submitted with ID: {job_id}')
-    
-    print('Waiting for Job 2 to complete...')
-    final_status = job.wait()
-    
-    print(f'Job 2 completed with status: {final_status}')
-    
-    if final_status != 'DONE':
-        logs = job.get_logs()
-        raise Exception(f'Job 2 failed with status {final_status}. Logs: {logs}')
-    
-    return f'Job 2 completed successfully. Job ID: {job_id}'
-\$\$;
+IMPORTS = ('@${SF_DATABASE}.${SF_SCHEMA}.ML_CODE_STAGE/ml_project/procedures/proc_job2.py')
+HANDLER = 'proc_job2.run_job';
 " -c "${SF_CONNECTION}" || {
     log_error "Failed to create Job 2 procedure"
     exit 1

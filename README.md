@@ -42,6 +42,10 @@ ml_jobs_dag_poc/
 │   │   └── helpers/
 │   │       ├── __init__.py
 │   │       └── data_helper.py     # Data loading/saving utilities
+│   ├── procedures/                # Stored procedure handlers (no inline Python)
+│   │   ├── __init__.py
+│   │   ├── proc_job1.py           # Handler for RUN_JOB1_TRAINING()
+│   │   └── proc_job2.py           # Handler for RUN_JOB2_EVALUATION()
 │   ├── job1_train.py              # Job 1: Data prep & model training
 │   └── job2_evaluate.py           # Job 2: Model evaluation
 ├── infrastructure/
@@ -110,6 +114,41 @@ snow sql -q "LIST @ML_JOBS_POC.PUBLIC.ML_PAYLOAD_STAGE;" -c <connection>
 | Task | `ML_JOB2_TASK` | Evaluation task |
 
 ## Key Implementation Details
+
+### Stored Procedures with IMPORTS (No Inline Python)
+
+Stored procedures reference Python files from stage using `IMPORTS` instead of inline code.
+This approach is required when inline Python is not allowed:
+
+```sql
+-- Procedure imports handler from stage file
+CREATE OR REPLACE PROCEDURE RUN_JOB1_TRAINING()
+RETURNS STRING
+LANGUAGE PYTHON
+RUNTIME_VERSION = '3.10'
+PACKAGES = ('snowflake-snowpark-python', 'snowflake-ml-python')
+IMPORTS = ('@ML_CODE_STAGE/ml_project/procedures/proc_job1.py')
+HANDLER = 'proc_job1.run_job';
+```
+
+The handler file (`proc_job1.py`) contains the actual logic:
+
+```python
+# ml_project/procedures/proc_job1.py
+from snowflake.ml.jobs import submit_from_stage
+
+def run_job(session) -> str:
+    job = submit_from_stage(
+        '@ML_CODE_STAGE/ml_project/',
+        'ML_JOBS_POC_POOL',
+        entrypoint='job1_train.py',
+        stage_name='ML_PAYLOAD_STAGE',
+        pip_requirements=['scikit-learn', 'numpy'],
+        session=session,
+    )
+    job.wait()
+    return f'Job completed: {job.id}'
+```
 
 ### submit_from_stage() API
 

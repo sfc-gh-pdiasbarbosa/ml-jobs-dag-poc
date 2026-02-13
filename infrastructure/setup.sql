@@ -50,91 +50,29 @@ CREATE COMPUTE POOL IF NOT EXISTS ML_JOBS_POC_POOL
 -- ----------------------------------------------------------------------------
 -- Step 4: Create Stored Procedures for ML Jobs
 -- ----------------------------------------------------------------------------
+-- NOTE: Procedures use IMPORTS to reference Python files from stage.
+-- Code must be uploaded to stage BEFORE creating these procedures.
 
 -- Procedure to run Job 1: Training
+-- Handler references: ml_project/procedures/proc_job1.py -> run_job()
 CREATE OR REPLACE PROCEDURE ML_JOBS_POC.PUBLIC.RUN_JOB1_TRAINING()
 RETURNS STRING
 LANGUAGE PYTHON
 RUNTIME_VERSION = '3.10'
 PACKAGES = ('snowflake-snowpark-python', 'snowflake-ml-python')
-HANDLER = 'run_job'
-AS
-$$
-def run_job(session):
-    from snowflake.ml.jobs import submit_from_stage
-    import time
-    
-    print("Submitting Job 1: Training...")
-    
-    # Submit the ML Job from stage
-    job = submit_from_stage(
-        stage_name="@ML_JOBS_POC.PUBLIC.ML_CODE_STAGE/ml_project",
-        entrypoint="job1_train.py",
-        compute_pool="ML_JOBS_POC_POOL",
-        stage_imports=["@ML_JOBS_POC.PUBLIC.ML_CODE_STAGE/ml_project"],
-        pip_requirements=["scikit-learn", "numpy"],
-        session=session,
-    )
-    
-    job_id = job.id
-    print(f"Job 1 submitted with ID: {job_id}")
-    
-    # Wait for job completion
-    print("Waiting for Job 1 to complete...")
-    final_status = job.wait()
-    
-    print(f"Job 1 completed with status: {final_status}")
-    
-    if final_status != "DONE":
-        # Get logs for debugging
-        logs = job.get_logs()
-        raise Exception(f"Job 1 failed with status {final_status}. Logs: {logs}")
-    
-    return f"Job 1 completed successfully. Job ID: {job_id}"
-$$;
+IMPORTS = ('@ML_JOBS_POC.PUBLIC.ML_CODE_STAGE/ml_project/procedures/proc_job1.py')
+HANDLER = 'proc_job1.run_job';
 
 
 -- Procedure to run Job 2: Evaluation
+-- Handler references: ml_project/procedures/proc_job2.py -> run_job()
 CREATE OR REPLACE PROCEDURE ML_JOBS_POC.PUBLIC.RUN_JOB2_EVALUATION()
 RETURNS STRING
 LANGUAGE PYTHON
 RUNTIME_VERSION = '3.10'
 PACKAGES = ('snowflake-snowpark-python', 'snowflake-ml-python')
-HANDLER = 'run_job'
-AS
-$$
-def run_job(session):
-    from snowflake.ml.jobs import submit_from_stage
-    import time
-    
-    print("Submitting Job 2: Evaluation...")
-    
-    # Submit the ML Job from stage
-    job = submit_from_stage(
-        stage_name="@ML_JOBS_POC.PUBLIC.ML_CODE_STAGE/ml_project",
-        entrypoint="job2_evaluate.py",
-        compute_pool="ML_JOBS_POC_POOL",
-        stage_imports=["@ML_JOBS_POC.PUBLIC.ML_CODE_STAGE/ml_project"],
-        pip_requirements=["scikit-learn", "numpy"],
-        session=session,
-    )
-    
-    job_id = job.id
-    print(f"Job 2 submitted with ID: {job_id}")
-    
-    # Wait for job completion
-    print("Waiting for Job 2 to complete...")
-    final_status = job.wait()
-    
-    print(f"Job 2 completed with status: {final_status}")
-    
-    if final_status != "DONE":
-        # Get logs for debugging
-        logs = job.get_logs()
-        raise Exception(f"Job 2 failed with status {final_status}. Logs: {logs}")
-    
-    return f"Job 2 completed successfully. Job ID: {job_id}"
-$$;
+IMPORTS = ('@ML_JOBS_POC.PUBLIC.ML_CODE_STAGE/ml_project/procedures/proc_job2.py')
+HANDLER = 'proc_job2.run_job';
 
 
 -- ----------------------------------------------------------------------------
